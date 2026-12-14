@@ -510,10 +510,12 @@ export class CalendarViewService {
       )
       .catch(err => {
         toast.error('Termine konnten nicht geladen werden', {
-          description: ConnectError.from(err).message,   
+          description: ConnectError.from(err).message,
         })
 
-        return new ListEventsResponse({ results: [] });
+        // keep showing the last loaded events instead of an empty calendar
+        // (e.g. on a temporary network error during an automatic reload).
+        return this.eventListResponse() ?? new ListEventsResponse({ results: [] });
       })
       .then(response => {
         if (!this.eventListResponse() || !this.eventListResponse().equals(response)) {

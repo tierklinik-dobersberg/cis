@@ -82,8 +82,10 @@ export class OfftimeEntryHistoryComponent {
         // sort them by their actual date and not by createdAt as returned from the API.
         return all
             .map(c => {
-                if (c.rosterId) {
-                    const r = rosters.get(c.rosterId);
+                // The rosters are loaded after the costs (and might fail to
+                // load), so the roster may not be available (yet).
+                const r = c.rosterId ? rosters.get(c.rosterId) : undefined;
+                if (r) {
                     c.roster = r.roster[0] || undefined;
 
                     if (r.workTimeAnalysis[0]) {

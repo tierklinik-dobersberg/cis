@@ -594,15 +594,23 @@ export class TkdCalendarViewComponent
           dir = 'right';
         }
 
+        // A previous date change may still be animating. Cancel it, otherwise
+        // it would replace the view service of this (newer) date once the
+        // animation finished.
+        this.cancelPendingPan();
+
         if (toReplace) {
           this.startPanning();
-          requestAnimationFrame(() => {
+          this.pendingPanFrame = requestAnimationFrame(() => {
+            this.pendingPanFrame = null;
             this.stopPanning(dir as any, () => {
               this.viewService.set(toReplace);
             });
           });
           return;
         }
+
+        this.resetPanning();
 
         runInInjectionContext(injector, () => {
           this.viewService.set(
@@ -854,6 +862,33 @@ export class TkdCalendarViewComponent
     this.panActive.set(true);
   }
 
+  /** The animation frame and timeout of a running pan animation. */
+  private pendingPanFrame: ReturnType<typeof requestAnimationFrame> | null = null;
+  private pendingPanStop: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Cancels a running pan animation, including its completion callback
+   * (which would otherwise apply an outdated date or view service).
+   */
+  private cancelPendingPan() {
+    if (this.pendingPanFrame !== null) {
+      cancelAnimationFrame(this.pendingPanFrame);
+      this.pendingPanFrame = null;
+    }
+
+    if (this.pendingPanStop !== null) {
+      clearTimeout(this.pendingPanStop);
+      this.pendingPanStop = null;
+    }
+  }
+
+  /** Resets the panning state (no animation, no offset). */
+  private resetPanning() {
+    this.dayViewClass.set('');
+    this.translateX.set('0%');
+    this.panActive.set(false);
+  }
+
   protected handlePanStop(evt: HammerInput) {
     if (!this.panActive()) {
       return;
@@ -906,7 +941,14 @@ export class TkdCalendarViewComponent
         break;
     }
 
-    setTimeout(() => {
+    // only the latest pan animation may complete
+    if (this.pendingPanStop !== null) {
+      clearTimeout(this.pendingPanStop);
+    }
+
+    this.pendingPanStop = setTimeout(() => {
+      this.pendingPanStop = null;
+
       if (newDate) {
         if (newDate instanceof Date) {
           this.setDate(newDate);
@@ -914,9 +956,7 @@ export class TkdCalendarViewComponent
           newDate();
         }
       }
-      this.dayViewClass.set('');
-      this.translateX.set('0%');
-      this.panActive.set(false);
+      this.resetPanning();
     }, 500);
   }
 
@@ -955,6 +995,7 @@ export class TkdCalendarViewComponent
 
   ngOnDestroy(): void {
     this.navService.forceHide.set(false);
+    this.cancelPendingPan();
   }
 
   private viewInitialized = false;

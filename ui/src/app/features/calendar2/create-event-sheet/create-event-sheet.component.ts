@@ -786,6 +786,8 @@ export class CreateEventSheetComponent implements OnInit, AfterViewInit {
         addSeconds(this.dateTime(), Duration.parseString(d).seconds)
       ),
       extraData: a,
+      // book the resources required by the selected treatments
+      resources: this.requiredResources(),
     });
 
     this.calendarService

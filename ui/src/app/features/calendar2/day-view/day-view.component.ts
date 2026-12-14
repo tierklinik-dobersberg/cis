@@ -232,6 +232,13 @@ export class TkdDayViewComponent<E extends Timed> implements AfterViewInit {
 
   onResizeStop(event: ResizeStopEvent, resizeEvent: StyledTimed) {
     const height = event.height;
+
+    // the mouse has been released without moving (e.g. a click on the
+    // lower edge of an event), nothing has been resized.
+    if (height === null) {
+      return;
+    }
+
     const seconds = height / this.sizeFactor();
 
     this.onResize.emit({

@@ -107,7 +107,7 @@
       <hlm-icon name="lucideArrowLeft" size="sm" />
     </button>
     @if (calendarDate(); as date) {
-      {{ date | toDate | date: 'MMMM, YYYY' }}
+      {{ date | toDate | date: 'MMMM, yyyy' }}
     }
     <button hlmBtn variant="ghost" size="icon" (click)="nextMonth()">
       <hlm-icon name="lucideArrowRight" size="sm" />

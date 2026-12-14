@@ -15,7 +15,12 @@ import {
 export interface ResizeStopEvent {
     srcEvent: MouseEvent;
     change: number;
-    height: number;
+
+    /**
+     * The new height of the element or null if it has not been resized (the
+     * mouse was released without moving).
+     */
+    height: number | null;
 }
 
 @Directive({

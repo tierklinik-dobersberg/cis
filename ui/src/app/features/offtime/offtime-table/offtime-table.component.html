@@ -23,10 +23,10 @@
     <hlm-td *brnCellDef="let entry">
       <span class="flex flex-col">
         <span class="whitespace-nowrap">
-          {{ entry.from | toDate | date: 'dd.MM.YY' }}
+          {{ entry.from | toDate | date: 'dd.MM.yy' }}
         </span>
         <span>
-          {{ entry.from | toDate | date: 'hh:mm' }}
+          {{ entry.from | toDate | date: 'HH:mm' }}
         </span>
       </span>
     </hlm-td>
@@ -37,10 +37,10 @@
     <hlm-td *brnCellDef="let entry">
       <span class="flex flex-col">
         <span class="whitespace-nowrap">
-          {{ entry.to | toDate | date: 'dd.MM.YY' }}
+          {{ entry.to | toDate | date: 'dd.MM.yy' }}
         </span>
         <span>
-          {{ entry.to | toDate | date: 'hh:mm' }}
+          {{ entry.to | toDate | date: 'HH:mm' }}
         </span>
       </span>
     </hlm-td>

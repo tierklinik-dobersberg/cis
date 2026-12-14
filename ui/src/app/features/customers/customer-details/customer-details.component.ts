@@ -197,28 +197,49 @@ export class CustomerDetailsComponent {
     let amCtrl: AbortController | null = null;
     effect(() => {
       const p = this.selectedPatient()
+
+      // abort loading the anamnesis of the previously selected patient and
+      // don't show it for the newly selected one.
+      if (amCtrl) {
+        amCtrl.abort();
+        amCtrl = null;
+      }
+      this.selectedPatientAnamnesis.set([]);
+
       if (!p) {
         return
       }
 
-      if (amCtrl) {
-        amCtrl.abort();
-      }
+      const ctrl = new AbortController();
+      amCtrl = ctrl;
 
       this.patientService
         .getAnamnesis({
           patientId: p.patientId,
-        })
-        .finally(() => amCtrl = null)
+        }, { signal: ctrl.signal })
         .then(res => {
+          // ignore responses for a patient that is no longer selected
+          if (ctrl.signal.aborted) {
+            return;
+          }
+
           this.selectedPatientAnamnesis.set((res.anamnesis || []).reverse());
         })
         .catch(err => {
+          if (ctrl.signal.aborted) {
+            return;
+          }
+
           toast.error('Behandlungsdaten konnten nicht geladen werden', {
             description: ConnectError.from(err).message
           })
         })
-    })
+        .finally(() => {
+          if (amCtrl === ctrl) {
+            amCtrl = null;
+          }
+        })
+    }, { allowSignalWrites: true })
 
     effect(() => {
       const customer = this.customer();

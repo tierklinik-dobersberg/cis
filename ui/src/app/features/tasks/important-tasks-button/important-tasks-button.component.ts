@@ -152,15 +152,17 @@ export class ImportantTasksButtonComponent {
         ...this.taskModel(),
         boardId: this.board().id,
       })
+      .then(() => {
+        // only reset the form if the task has been created, otherwise the
+        // user's input would be lost.
+        this.newSummary.set('')
+        this.dueTime.set(new Date())
+        this.tags.set([])
+      })
       .catch(err => {
         toast.error('Task konnte nicht erstellt werden', {
           description: ConnectError.from(err).message
         })
-      })
-      .then(() => {
-        this.newSummary.set('')
-        this.dueTime.set(new Date())
-        this.tags.set([])
       })
   }
 

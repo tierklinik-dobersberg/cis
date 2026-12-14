@@ -67,7 +67,7 @@
             (click)="openRoster(c.roster)">
             <span> Dienstplan: </span>
             <span class="underline">
-              {{ c.roster.from | toDate | date: 'MMM YY' }}
+              {{ c.roster.from | toDate | date: 'MMM yy' }}
             </span>
             @if (c.expected) {
               <span class="text-secondary-foreground">
