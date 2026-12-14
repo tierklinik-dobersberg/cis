@@ -82,8 +82,32 @@ export class CalendarViewService {
     };
   });
 
+  /** Whether a reload is in progress, see reload(). */
+  private reloading = false;
+
+  /** Incremented on each local change, see loadEvents. */
+  private localChanges = 0;
+
+  /** Whether the last attempt to load the events failed. */
+  private lastLoadFailed = false;
+
+  /**
+   * Reloads the events. Does nothing if a reload is in progress already
+   * (e.g. the periodic reload while the backend is slow).
+   */
   public reload() {
-    this.loadEvents(this.date);
+    if (this.reloading) {
+      return;
+    }
+
+    this.reloading = true;
+    this.loadEvents(this.date).finally(() => this.reloading = false);
+  }
+
+  /** Applies a local change (e.g. an optimistic update) to the events. */
+  private setLocalResponse(res: ListEventsResponse) {
+    this.localChanges++;
+    this.eventListResponse.set(res);
   }
 
   constructor(
@@ -399,7 +423,7 @@ export class CalendarViewService {
 
     res.results[cidx].events.splice(eidx, 1)
 
-    this.eventListResponse.set(res);
+    this.setLocalResponse(res);
   }
 
   public push(evt: CalendarEvent) {
@@ -416,7 +440,7 @@ export class CalendarViewService {
 
     res.results[cidx].events.push(evt)
 
-    this.eventListResponse.set(res);
+    this.setLocalResponse(res);
   }
 
   public findEvent(calId: string, id: string): CalendarEvent | null {
@@ -469,7 +493,7 @@ export class CalendarViewService {
 
     res.results[calIdx].events[evtIdx] = upd;
 
-    this.eventListResponse.set(res);
+    this.setLocalResponse(res);
   }
 
   public replaceEvent(evt: CalendarEvent) {
@@ -485,11 +509,13 @@ export class CalendarViewService {
       res.results[calIdx].events[evtIdx] = evt;
     }
 
-    this.eventListResponse.set(res);
+    this.setLocalResponse(res);
   }
 
   public readonly loading = signal(true);
   private loadEvents(date: Date, abrt?: AbortController): Promise<void> {
+    const changesBefore = this.localChanges;
+
     return this.calendarAPI
       .listEvents(
         {
@@ -508,16 +534,31 @@ export class CalendarViewService {
         },
         { signal: abrt?.signal }
       )
+      .then(response => {
+        this.lastLoadFailed = false;
+        return response;
+      })
       .catch(err => {
-        toast.error('Termine konnten nicht geladen werden', {
-          description: ConnectError.from(err).message,
-        })
+        // only report the first failure, the events are reloaded periodically
+        if (!this.lastLoadFailed) {
+          toast.error('Termine konnten nicht geladen werden', {
+            description: ConnectError.from(err).message,
+          })
+        }
+        this.lastLoadFailed = true;
 
         // keep showing the last loaded events instead of an empty calendar
         // (e.g. on a temporary network error during an automatic reload).
         return this.eventListResponse() ?? new ListEventsResponse({ results: [] });
       })
       .then(response => {
+        // The events have been changed locally (e.g. an event has been moved)
+        // while loading, the response might not include the change yet. The
+        // next reload will pick up the current state.
+        if (changesBefore !== this.localChanges) {
+          return;
+        }
+
         if (!this.eventListResponse() || !this.eventListResponse().equals(response)) {
           this.eventListResponse.set(response || null);
         }

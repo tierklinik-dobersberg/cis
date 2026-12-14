@@ -194,9 +194,13 @@ export class TkdEventResizeDirective {
 
   @HostListener('mouseup', ['$event'])
   onMouseUp(event: MouseEvent) {
-    console.log('resize: mouseup', this.oldDragDisabledValue);
-
-    this.cdkDrag.disabled = this.oldDragDisabledValue;
+    // Only restore the drag-disabled state if it has been captured (see
+    // onMouseMove). Otherwise this would enable dragging for events that
+    // must not be dragged (e.g. on mobile or while panning).
+    if (this.oldDragDisabledValue !== null) {
+      this.cdkDrag.disabled = this.oldDragDisabledValue;
+      this.oldDragDisabledValue = null;
+    }
 
     if (this.disabled() || !this.resizeActive) {
       console.log('disabled or not-active');

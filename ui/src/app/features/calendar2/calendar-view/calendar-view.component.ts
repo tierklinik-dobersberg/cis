@@ -72,7 +72,7 @@ import {
     setSeconds,
 } from 'date-fns';
 import { toast } from 'ngx-sonner';
-import { interval, map, take } from 'rxjs';
+import { fromEvent, interval, map, take } from 'rxjs';
 import {
     TkdDatePickerComponent,
     TkdDatePickerInputDirective,
@@ -299,6 +299,9 @@ export class TkdCalendarViewComponent
   });
 
   protected nextService = signal<CalendarViewService | null>(null);
+
+  /** The previously displayed view service, see the neighbour effect. */
+  private lastViewService: CalendarViewService | null = null;
   protected prevService = signal<CalendarViewService | null>(null);
 
   /** A reference to the day-view component */
@@ -376,13 +379,18 @@ export class TkdCalendarViewComponent
       return
     }
 
-    this.skipLoading = true;
+    // events without an end time can't be moved, don't throw (undefined - bigint)
+    if (!evt.event.startTime || !evt.event.endTime) {
+      evt.drag.reset();
+      return;
+    }
 
     const duration = Number(
-      evt.event.endTime?.seconds - evt.event.startTime.seconds
+      evt.event.endTime.seconds - evt.event.startTime.seconds
     );
 
     if (duration < 0 || isNaN(duration)) {
+      evt.drag.reset();
       return;
     }
 
@@ -400,8 +408,17 @@ export class TkdCalendarViewComponent
       evt.event.id
     );
     if (!original) {
+      evt.drag.reset();
       return;
     }
+
+    // Pause automatic reloads until the change is saved. This must only be
+    // set once the request is actually sent (it's reset in finally),
+    // otherwise all further updates of the calendar would be skipped.
+    this.skipLoading = true;
+
+    // whether the error handler must not revert the change, see below
+    let handled = false;
 
     const updated = original.clone();
     updated.startTime = Timestamp.fromDate(date);
@@ -443,8 +460,12 @@ export class TkdCalendarViewComponent
               return res;
             })
             .catch(err => {
+              // The new start/end time has been saved but moving the event
+              // to the other calendar failed: show the event as stored on
+              // the server (new time, original calendar).
               this.viewService().deleteEvent(updated.calendarId, updated.id);
-              this.viewService().push(original);
+              this.viewService().push(upd.event!);
+              handled = true;
               throw err;
             });
         }
@@ -452,7 +473,9 @@ export class TkdCalendarViewComponent
         return new MoveEventResponse();
       })
       .catch(err => {
-        this.viewService().moveEvent(updated, original);
+        if (!handled) {
+          this.viewService().moveEvent(updated, original);
+        }
 
         toast.error('Termin konnte nicht gespeichert werden', {
           description: ConnectError.from(err).message,
@@ -550,17 +573,29 @@ export class TkdCalendarViewComponent
           return;
         }
 
-        let next: CalendarViewService;
-        let prev: CalendarViewService;
+        // Reuse existing services for the neighbouring dates (e.g. after
+        // swiping to the next day, the previously displayed day becomes the
+        // previous one) instead of creating (and loading) new ones.
+        const candidates = untracked(() => [
+          this.nextService(),
+          this.prevService(),
+          this.lastViewService,
+        ]).filter(s => !!s && s !== current) as CalendarViewService[];
+        this.lastViewService = current;
+
+        const find = (date: Date) => candidates.find(s => isSameDay(s.date, date));
+
+        let next: CalendarViewService = find(addDays(current.date, 1));
+        let prev: CalendarViewService = find(addDays(current.date, -1));
         runInInjectionContext(injector, () => {
-          next = new CalendarViewService(
+          next ??= new CalendarViewService(
             addDays(current.date, 1),
             this.allCalendars,
             this.rosterTypes,
             this.profiles
           );
 
-          prev = new CalendarViewService(
+          prev ??= new CalendarViewService(
             addDays(current.date, -1),
             this.allCalendars,
             this.rosterTypes,
@@ -598,6 +633,14 @@ export class TkdCalendarViewComponent
         // it would replace the view service of this (newer) date once the
         // animation finished.
         this.cancelPendingPan();
+
+        // nothing to do if the date is already displayed (e.g. on startup,
+        // the view service is created for the initial date already).
+        const displayed = untracked(() => this.viewService());
+        if (displayed && isSameDay(displayed.date, date)) {
+          this.resetPanning();
+          return;
+        }
 
         if (toReplace) {
           this.startPanning();
@@ -649,16 +692,34 @@ export class TkdCalendarViewComponent
       this.navService.forceHide.set(true);
     }
 
+    const reloadAll = () => {
+      if (this.skipLoading) {
+        return
+      }
+
+      this.viewService()?.reload();
+      this.nextService()?.reload();
+      this.prevService()?.reload();
+    }
+
+    // Reload the events periodically, but not while the page is hidden
+    // (e.g. a background tab). Reload right away once it becomes visible.
     interval(10 * 1000)
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
-        if (this.skipLoading) {
-          return
+        if (document.visibilityState === 'hidden') {
+          return;
         }
 
-        this.viewService()?.reload();
-        this.nextService()?.reload();
-        this.prevService()?.reload();
+        reloadAll();
+      })
+
+    fromEvent(document, 'visibilitychange')
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        if (document.visibilityState === 'visible') {
+          reloadAll();
+        }
       })
 
     inject(EventService)
@@ -917,7 +978,23 @@ export class TkdCalendarViewComponent
       }
     }
 
-    this.stopPanning(x, newDate);
+    if (x === 'abort') {
+      this.stopPanning(x);
+      return;
+    }
+
+    // The swipe animation already shows the next/previous day: display its
+    // (already loaded) view service right away and update the URL. The
+    // date effect then finds the date displayed already and does not
+    // animate the transition a second time.
+    const target = x === 'left' ? this.nextService() : this.prevService();
+    this.stopPanning(x, () => {
+      if (target && isSameDay(target.date, newDate)) {
+        this.viewService.set(target);
+      }
+
+      this.setDate(newDate);
+    });
   }
 
   private stopPanning(

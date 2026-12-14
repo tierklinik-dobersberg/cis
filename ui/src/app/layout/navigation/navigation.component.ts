@@ -11,9 +11,9 @@ import { HlmIconModule, provideIcons } from '@tierklinik-dobersberg/angular/icon
 import { LayoutService } from '@tierklinik-dobersberg/angular/layout';
 import { HlmMenuModule } from '@tierklinik-dobersberg/angular/menu';
 import { Mailbox } from '@tierklinik-dobersberg/apis/pbx3cx/v1';
-import { Board, BoardEvent, ListBoardsResponse } from '@tierklinik-dobersberg/apis/tasks/v1';
+import { Board, BoardEvent } from '@tierklinik-dobersberg/apis/tasks/v1';
 import { toast } from 'ngx-sonner';
-import { catchError, debounceTime, filter, finalize, from, interval, merge, of, retry, startWith, switchMap } from 'rxjs';
+import { catchError, debounceTime, defer, EMPTY, filter, finalize, interval, merge, retry, startWith, switchMap } from 'rxjs';
 import { CustomerSearchDialogComponent } from 'src/app/features/customers/customer-search-dialog';
 import { EventService } from 'src/app/services/event.service';
 import { injectStoredConfig, injectStoredProfile } from 'src/app/utils/inject-helpers';
@@ -115,28 +115,29 @@ export class AppNavigationComponent {
         return true
       }),
       debounceTime(10),
+      // Errors are handled per load: if they reached the outer stream it
+      // would complete and the boards would never be reloaded again.
       switchMap(() => {
         const ctrl = new AbortController();
 
-        const loadBoards = this.boardService
-          .listBoards({}, {signal: ctrl.signal});
-
-        return from(loadBoards)
+        // defer: each retry must send a new request
+        return defer(() => this.boardService.listBoards({}, {signal: ctrl.signal}))
           .pipe(
+            retry({
+              count: 2,
+              delay: 1000,
+            }),
+            catchError(err => {
+              toast.error('Task-Boards konnten nicht geladen werden', {
+                description: ConnectError.from(err).message
+              })
+
+              // keep showing the current boards
+              return EMPTY;
+            }),
             finalize(() => ctrl.abort()),
           )
       }),
-      retry({
-        count: 4,
-        delay: 1000,
-      }),
-      catchError(err => {
-        toast.error('Task-Boards konnten nicht geladen werden', {
-          description: ConnectError.from(err).message
-        })
-
-        return of(new ListBoardsResponse())
-      })
     )
     .subscribe(res => {
       this.boards.set(res.boards || [])

@@ -1,5 +1,5 @@
 import { DatePipe, JsonPipe } from "@angular/common";
-import { ChangeDetectionStrategy, Component, computed, effect, inject, model, OnInit } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, effect, inject, model, OnInit, signal } from "@angular/core";
 import { lucideDownload, lucideEllipsisVertical, lucideExternalLink, lucideEye, lucideMail, lucideShare } from "@ng-icons/lucide";
 import { BrnDialogRef, injectBrnDialogContext } from "@spartan-ng/ui-dialog-brain";
 import { BrnMenuModule } from "@spartan-ng/ui-menu-brain";
@@ -77,7 +77,7 @@ export class AppDicomStudyDialog extends AbstractBaseDialog implements OnInit {
     protected readonly selectedInstance = computed(() => {
         const index = this.selectedIndex();
 
-        return this.allInstances[index];
+        return this.allInstances()[index];
     })
     protected readonly selectedSeries = computed(() => {
         const instance = this.selectedInstance();
@@ -121,10 +121,13 @@ export class AppDicomStudyDialog extends AbstractBaseDialog implements OnInit {
         })
     }
 
-    protected allInstances: Instance[] = [];
+    // a signal so selectedInstance is recomputed once the instances are known
+    protected readonly allInstances = signal<Instance[]>([]);
 
     ngOnInit() {
-        this.study.series?.forEach(s => s.instances?.forEach(i => this.allInstances.push(i)))
+        const all: Instance[] = [];
+        this.study.series?.forEach(s => s.instances?.forEach(i => all.push(i)))
+        this.allInstances.set(all);
     }
 
     protected close() {

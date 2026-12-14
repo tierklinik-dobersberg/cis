@@ -716,12 +716,15 @@ export class AppEventDetailsDialogComponent
         });
 
       if (response) {
-        this.event = response.event;
+        // build the result before replacing this.event, otherwise original
+        // and updated would both be the moved event and the original one
+        // would stay in the source calendar.
         result = {
           type: 'moved',
           original: this.event,
           updated: response.event,
         };
+        this.event = response.event;
       }
     }
 

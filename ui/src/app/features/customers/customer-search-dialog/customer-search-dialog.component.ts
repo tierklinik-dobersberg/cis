@@ -111,7 +111,7 @@ export class CustomerSearchDialogComponent {
       .subscribe(() => this.dialogRef.close())
 
     effect(
-      () => {
+      (onCleanup) => {
         const page = this.paginator.currentPage();
         const pageSize = this.paginator.pageSize();
 
@@ -165,33 +165,48 @@ export class CustomerSearchDialogComponent {
           }
         }
 
-        this.customerSerivce
-          .searchCustomer({
-            queries,
-            pagination: {
-              kind: {
-                case: 'page',
-                value: page,
+        // Debounce while typing and cancel the previous search: otherwise
+        // each keystroke sends a request and a slower response for an older
+        // search text could replace the results of the current one.
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => {
+          this.customerSerivce
+            .searchCustomer({
+              queries,
+              pagination: {
+                kind: {
+                  case: 'page',
+                  value: page,
+                },
+                pageSize: pageSize,
               },
-              pageSize: pageSize,
-            },
-          })
-          .catch(err => {
-            toast.error('Kunden konnten nicht geladen werden', {
-              description: ConnectError.from(err).message,
+            }, { signal: ctrl.signal })
+            .catch(err => {
+              if (ctrl.signal.aborted) {
+                return null;
+              }
+
+              toast.error('Kunden konnten nicht geladen werden', {
+                description: ConnectError.from(err).message,
+              });
+
+              return new SearchCustomerResponse();
+            })
+            .then(response => {
+              if (!response || ctrl.signal.aborted || response.equals(this._lastCustomerResponse)) {
+                return;
+              }
+
+              this._lastCustomerResponse = response;
+              this.customers.set(response.results);
+              this.paginator.setTotalCount(Number(response.totalResults));
             });
+        }, search === '' ? 0 : 250);
 
-            return new SearchCustomerResponse();
-          })
-          .then(response => {
-            if (response.equals(this._lastCustomerResponse)) {
-              return;
-            }
-
-            this._lastCustomerResponse = response;
-            this.customers.set(response.results);
-            this.paginator.setTotalCount(Number(response.totalResults));
-          });
+        onCleanup(() => {
+          clearTimeout(timer);
+          ctrl.abort();
+        });
       },
       { allowSignalWrites: true }
     );

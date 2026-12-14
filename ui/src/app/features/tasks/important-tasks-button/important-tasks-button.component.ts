@@ -22,9 +22,8 @@ import {
   Task,
   TaskEvent,
 } from '@tierklinik-dobersberg/apis/tasks/v1';
-import { merge } from 'hammerjs';
 import { toast } from 'ngx-sonner';
-import { interval, startWith, Subscription, switchMap } from 'rxjs';
+import { interval, merge, startWith, Subscription, switchMap } from 'rxjs';
 import { injectCurrentConfig } from 'src/app/api';
 import { TkdDatePickerComponent, TkdDatePickerInputDirective } from 'src/app/components/date-picker';
 import { TagListComponent } from 'src/app/features/tasks/tag-list/tag-list';
@@ -196,7 +195,11 @@ export class ImportantTasksButtonComponent {
       console.log("picker", this.datePickerState())
     })
 
+    // the subscription for the current configuration, replaced if the
+    // configuration changes and cancelled when the component is destroyed.
     let sub = Subscription.EMPTY;
+    this.destroyRef.onDestroy(() => sub.unsubscribe());
+
     effect(() => {
       const config = this.config();
       sub.unsubscribe();
@@ -205,9 +208,14 @@ export class ImportantTasksButtonComponent {
         this.boardService
             .getBoard({id: config.UI.ImportantTasksBoard})
             .then(b => this.board.set(b.board))
-            
+            .catch(err => {
+              toast.error('Failed to load the important tasks board', {
+                description: ConnectError.from(err).message,
+              });
+            });
 
-        const sub = merge(
+        // rxjs merge: reload periodically and on task events
+        sub = merge(
           interval(10 * 60 * 1000),
           this.eventsService.subscribe(new TaskEvent())
         )

@@ -15,7 +15,7 @@
   <div
     class="flex h-auto w-full flex-shrink-0 flex-grow-0 gap-2 overflow-auto border-t border-border p-2 md:h-full md:w-32 md:flex-col md:border-r md:border-t-0"
     (keydown)="swiper?.onKeyDown($event)">
-    @for (instance of allInstances; track instance.instanceUid) {
+    @for (instance of allInstances(); track instance.instanceUid) {
       <img
         draggable="false"
         (click)="this.selectedIndex.set($index)"
@@ -172,7 +172,7 @@
     <div hlmTabsContent="viewer" class="h-full w-full flex-grow overflow-auto">
       <list-swiper
         class="block h-full w-full"
-        [list]="allInstances"
+        [list]="allInstances()"
         [(value)]="selectedIndex"
         #swiper>
         <dicom-viewer

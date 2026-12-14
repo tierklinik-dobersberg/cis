@@ -78,6 +78,45 @@ export class DicomListComponent {
     const currentUser = injectStoredProfile();
     let abrt: AbortController | null = null;
 
+    // Loads the studies, aborting a previous request. Aborted requests are
+    // ignored (no error toast, no update) so an older response can never
+    // replace the result of a newer request.
+    const load = (fn: (signal: AbortSignal) => Promise<ListStudiesResponse>) => {
+      if (abrt) {
+        abrt.abort();
+      }
+
+      const ctrl = new AbortController();
+      abrt = ctrl;
+
+      fn(ctrl.signal)
+        .catch(err => {
+          if (ctrl.signal.aborted) {
+            return null;
+          }
+
+          toast.error('DICOM Studies failed to load', {
+            description: ConnectError.from(err).message,
+          });
+
+          return new ListStudiesResponse();
+        })
+        .then(response => {
+          if (!response || ctrl.signal.aborted) {
+            return;
+          }
+
+          this.studies.set(
+            (response.studies || []).map(study => new StudyModel(study))
+          );
+        })
+        .finally(() => {
+          if (abrt === ctrl) {
+            abrt = null;
+          }
+        });
+    };
+
     merge(
       interval(5 * 60 * 1000),
       this.studyService.instanceReceived,
@@ -144,51 +183,9 @@ export class DicomListComponent {
             };
           }
 
-          if (abrt) {
-            abrt.abort();
-          }
-
-          abrt = new AbortController();
-          this.client
-            .listStudies(req, { signal: abrt.signal })
-            .catch(err => {
-              const cerr = ConnectError.from(err);
-              toast.error('DICOM Studies failed to load', {
-                description: cerr.message,
-              });
-
-              return new ListStudiesResponse();
-            })
-            .then(response => {
-              const studies = this.studies() || [];
-              this.studies.set(
-                (response.studies || []).map(study => {
-                  return new StudyModel(study);
-                })
-              );
-            })
-            .finally(() => (abrt = null));
+          load(signal => this.client.listStudies(req, { signal }));
         } else {
-          abrt = new AbortController();
-
-          this.client
-            .listRecentStudies({}, { signal: abrt.signal })
-            .catch(err => {
-              const cerr = ConnectError.from(err);
-              toast.error('DICOM Studies failed to load', {
-                description: cerr.message,
-              });
-
-              return new ListStudiesResponse();
-            })
-            .then(response => {
-              this.studies.set(
-                (response.studies || []).map(study => {
-                  return new StudyModel(study);
-                })
-              );
-            })
-            .finally(() => (abrt = null));
+          load(signal => this.client.listRecentStudies({}, { signal }));
         }
       });
   }
