@@ -1,4 +1,4 @@
-<button
+<button type="button"
   class="flex w-full flex-row flex-nowrap items-center justify-between gap-2"
   [class.cursor-default]="readonly()"
   brnPopoverTrigger
@@ -45,7 +45,7 @@
     <brn-cmd-list hlm>
       <brn-cmd-group hlm>
         @for (tag of board().allowedTaskTags; track tag.tag) {
-          <button
+          <button type="button"
             brnCmdItem
             (selected)="toggleTag.emit(tag.tag)"
             hlm

@@ -1,4 +1,4 @@
-<button
+<button type="button"
   hlmBtn
   variant="secondary"
   [size]="_computedButtonSize()"
@@ -9,7 +9,7 @@
 </button>
 
 @if (variant() === 'date') {
-  <button
+  <button type="button"
     hlmBtn
     variant="secondary"
     [size]="_computedButtonSize()"
@@ -18,7 +18,7 @@
     {{ calendarDate() | date: _computedDateFormat() }}
   </button>
 } @else {
-  <button
+  <button type="button"
     hlmBtn
     variant="secondary"
     [size]="_computedButtonSize()"
@@ -28,7 +28,7 @@
   </button>
 }
 
-<button
+<button type="button"
   hlmBtn
   variant="secondary"
   class="rounded-l-none border {{ _computedBorderClasses() }}"

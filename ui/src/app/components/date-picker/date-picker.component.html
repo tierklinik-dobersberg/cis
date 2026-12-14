@@ -93,7 +93,7 @@
         " />
     }
 
-    <button
+    <button type="button"
       class="absolute right-2.5 top-2.5 flex w-4 items-center justify-center border-none bg-transparent outline-none"
       tabindex="-1">
       <hlm-icon name="lucideCalendar" size="sm" />
@@ -103,13 +103,13 @@
 
 <ng-template let-ctx #pickerTemplate>
   <div class="flex items-center justify-between gap-4 p-4 sm:p-2">
-    <button hlmBtn variant="ghost" size="icon" (click)="prevMonth()">
+    <button type="button" hlmBtn variant="ghost" size="icon" (click)="prevMonth()">
       <hlm-icon name="lucideArrowLeft" size="sm" />
     </button>
     @if (calendarDate(); as date) {
       {{ date | toDate | date: 'MMMM, yyyy' }}
     }
-    <button hlmBtn variant="ghost" size="icon" (click)="nextMonth()">
+    <button type="button" hlmBtn variant="ghost" size="icon" (click)="nextMonth()">
       <hlm-icon name="lucideArrowRight" size="sm" />
     </button>
   </div>
@@ -167,15 +167,15 @@
     <brn-separator decorative hlm />
 
     <div class="flex flex-row items-center justify-between">
-      <button hlmBtn variant="ghost" size="sm" (click)="today(); ctx.close()">
+      <button type="button" hlmBtn variant="ghost" size="sm" (click)="today(); ctx.close()">
         Heute
       </button>
       @if (allowClear()) {
-        <button hlmBtn variant="ghost" size="sm" (click)="clear(); ctx.close()">
+        <button type="button" hlmBtn variant="ghost" size="sm" (click)="clear(); ctx.close()">
           Löschen
         </button>
       }
-      <button hlmBtn variant="ghost" size="sm" (click)="ctx.close()">
+      <button type="button" hlmBtn variant="ghost" size="sm" (click)="ctx.close()">
         Anwenden
       </button>
     </div>
@@ -213,7 +213,7 @@
       <ol
         class="flex h-full flex-col items-center overflow-y-auto overflow-x-hidden px-1">
         @for (h of hours(); track h) {
-          <button
+          <button type="button"
             hlmBtn
             #hourBtn
             [attr.hour]="h"
@@ -235,7 +235,7 @@
       <ol
         class="flex h-full flex-col items-center overflow-y-auto overflow-x-hidden px-1">
         @for (m of minutes(); track m) {
-          <button
+          <button type="button"
             hlmBtn
             [attr.minute]="m"
             [attr.id]="what + '-minute-' + m"
