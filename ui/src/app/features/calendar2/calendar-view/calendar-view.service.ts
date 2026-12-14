@@ -453,7 +453,12 @@ export class CalendarViewService {
   }
 
   private findPosition(calId: string, id?: string | number): [number, number] {
-    const res = this.eventListResponse().clone();
+    // the events of this date might not be loaded yet (e.g. a change event
+    // for a just created view service)
+    const res = this.eventListResponse();
+    if (!res) {
+      return [-1, -1];
+    }
 
     const calIdx = res.results?.findIndex(r => r.calendar.id === calId);
 
@@ -497,9 +502,15 @@ export class CalendarViewService {
   }
 
   public replaceEvent(evt: CalendarEvent) {
+    let [calIdx, evtIdx] = this.findPosition(evt.calendarId, evt.id)
+
+    // the calendar is not displayed (or the events are not loaded yet)
+    if (calIdx < 0) {
+      return;
+    }
+
     const res = this.eventListResponse().clone();
 
-    let [calIdx, evtIdx] = this.findPosition(evt.calendarId, evt.id)
     if (evtIdx < 0) {
       res.results[calIdx].events = [
         ...res.results[calIdx].events,

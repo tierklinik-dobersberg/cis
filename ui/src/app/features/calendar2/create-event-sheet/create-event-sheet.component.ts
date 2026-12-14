@@ -82,6 +82,7 @@ import {
   from,
   of,
   Subject,
+  take,
   switchMap,
 } from 'rxjs';
 import { config, MyEditor } from 'src/app/ckeditor';
@@ -198,15 +199,33 @@ export type CreateEventContext =
 })
 export class CreateEventSheetComponent implements OnInit, AfterViewInit {
   /** Static method to open the create event-sheet component */
+  /**
+   * The currently open sheet. Used by the HotKeyManagementService to toggle
+   * the sheet (Alt+N) instead of opening another one.
+   */
+  public static lastRef: BrnDialogRef<unknown> | null = null;
+
   static open(
     dialog: HlmDialogService,
     ctx?: CreateEventContext
   ): BrnDialogRef<unknown> {
+    // only show a single sheet, the newest context wins
+    CreateEventSheetComponent.lastRef?.close();
+
     const ref = dialog.open(CreateEventSheetComponent, {
       context: ctx,
       contentClass: hlm(contentClass, noAnimation),
       positionStrategy: new GlobalPositionStrategy().top('0px').right('0px'),
     });
+
+    CreateEventSheetComponent.lastRef = ref;
+    ref.closed$
+      .pipe(take(1))
+      .subscribe(() => {
+        if (CreateEventSheetComponent.lastRef === ref) {
+          CreateEventSheetComponent.lastRef = null;
+        }
+      });
 
     return ref;
   }

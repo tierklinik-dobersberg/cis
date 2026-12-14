@@ -160,6 +160,7 @@ export function mergeDeep(...objects) {
   }, {});
 }
 
+/** Whether the app runs on a mobile device (iOS or Android). */
 export function isMobile(platform: Platform): boolean {
-  return !platform.IOS && !platform.ANDROID
+  return platform.IOS || platform.ANDROID
 }

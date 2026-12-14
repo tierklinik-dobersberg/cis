@@ -195,12 +195,18 @@ export class TreatmentDialogComponent implements OnInit {
     }
 
     protected addWord(event: Event) {
-      this.matchWords.set(
-        [
-          this.newWord(),
-          ...this.matchWords(),
-        ]
-      )
+      const word = this.newWord().trim();
+
+      // Ignore empty and duplicate words: an empty word might match any text
+      // and duplicates break the list (tracked by the word).
+      if (word !== '' && !this.matchWords().includes(word)) {
+        this.matchWords.set(
+          [
+            word,
+            ...this.matchWords(),
+          ]
+        )
+      }
 
       this.newWord.set('')
     }

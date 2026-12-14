@@ -18,6 +18,9 @@ export class ActiveCallerToastService {
   constructor() {
     const activeCallerToastMap = new Map<string, any>();
 
+    // callers with a call in progress
+    const activeCalls = new Set<string>();
+
     this.eventsService
       .subscribe(new CallRecordReceived())
       .subscribe(evt => {
@@ -25,6 +28,7 @@ export class ActiveCallerToastService {
 
       if (Number(evt.callEntry?.duration?.seconds || 0) === 0) {
         // new active call received
+        activeCalls.add(caller);
 
         let display = Promise.resolve(caller);
 
@@ -68,8 +72,15 @@ export class ActiveCallerToastService {
         };
 
         display.then(who => {
+          // the call finished while the customer was being looked up
+          if (!activeCalls.has(caller)) {
+            return;
+          }
+
           const id = toast.info('Telefonat mit ' + who, {
-            duration: Number.POSITIVE_INFINITY,
+            // closed when the call finishes; the limit is a safety net in case
+            // the event for the finished call is missed (e.g. on reconnect).
+            duration: 60 * 60 * 1000,
             dismissable: true,
             actionButtonStyle: 'font-medium',
             action,
@@ -80,10 +91,12 @@ export class ActiveCallerToastService {
         });
       } else {
         // call finished
+        activeCalls.delete(caller);
+
         const id = activeCallerToastMap.get(caller);
         if (id !== undefined) {
           toast.dismiss(id);
-          activeCallerToastMap.delete(id);
+          activeCallerToastMap.delete(caller);
         }
       }
     });

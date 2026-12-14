@@ -28,7 +28,7 @@
 
       <hlm-td class="flex flex-row gap-2 overflow-hidden p-2">
         @if (!layout.md()) {
-          @if (study.series?.[0].instances?.[0]) {
+          @if (study.series?.[0]?.instances?.[0]) {
             <img
               draggable="false"
               [attr.src]="

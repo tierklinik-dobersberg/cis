@@ -218,13 +218,20 @@ export class TreatmentAutocompleteDirective implements OnInit, OnDestroy {
           return;
         }
 
-        abrt = new AbortController();
+        // the request is aborted (and ignored) if the search changes
+        const ctrl = new AbortController();
+        abrt = ctrl;
+
         this.treatmentService
           .listTreatments({
             displayNameSearch: value,
             species: this.treatmentSpecies()?.name
-          })
+          }, { signal: ctrl.signal })
           .then(response => {
+            if (ctrl.signal.aborted) {
+              return;
+            }
+
             if (!response.treatments?.length) {
               this.hide();
             } else {
@@ -232,6 +239,10 @@ export class TreatmentAutocompleteDirective implements OnInit, OnDestroy {
             }
           })
           .catch(err => {
+            if (ctrl.signal.aborted) {
+              return;
+            }
+
             toast.error('Behandlungen konnte nicht durchsucht werden', {
               description: ConnectError.from(err).message,
             });

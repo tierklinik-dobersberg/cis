@@ -359,7 +359,8 @@ export class CustomerDetailsComponent {
             ctrl.abort()
         }
 
-        ctrl = new AbortController();
+        const current = new AbortController();
+        ctrl = current;
 
         return this.customerService
           .searchCustomer({
@@ -371,9 +372,11 @@ export class CustomerDetailsComponent {
                 },
               },
             ],
-          }, { signal: ctrl.signal })
+          }, { signal: current.signal })
           .finally(() => {
-            ctrl = null;
+            if (ctrl === current) {
+              ctrl = null;
+            }
           })
           .then(response => {
             if (!response.results || response.results.length === 0) {
@@ -382,9 +385,25 @@ export class CustomerDetailsComponent {
 
             return response.results[0];
           })
+          // Handle errors here: an error in the stream would end the
+          // subscription and no other customer would be loaded anymore.
+          .catch(err => {
+            if (!current.signal.aborted) {
+              toast.error('Kunde konnte nicht geladen werden', {
+                description: ConnectError.from(err).message,
+              })
+            }
+
+            return undefined;
+          })
       }),
     )
     .subscribe(customer => {
+        // loading failed or was aborted, see above
+        if (customer === undefined) {
+          return;
+        }
+
         if (!customer) {
             toast.error('Kunde konnte nicht gefunden werden')
             this.customer.set(null)

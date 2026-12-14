@@ -106,7 +106,11 @@ export class SearchEventsDialogComponent {
 
       timeout = setTimeout(() => {
         this.loading.set(true);
-        abrt = new AbortController();
+
+        // abort this search if the text changes, see above
+        const ctrl = new AbortController();
+        abrt = ctrl;
+
         this.calendarService
           .listEvents({
             searchText: text,
@@ -118,13 +122,20 @@ export class SearchEventsDialogComponent {
                 case: 'allCalendars',
                 value: true
             }
-          })
+          }, { signal: ctrl.signal })
           .finally(() => {
-            abrt = null
-            this.loading.set(false)
+            if (abrt === ctrl) {
+              abrt = null
+              this.loading.set(false)
+            }
             timeout = null;
           })
           .then(response => {
+            // ignore results of an outdated search
+            if (ctrl.signal.aborted) {
+              return;
+            }
+
             const events: CalendarEvent[] = [];
 
             response.results.forEach(cal => {
@@ -134,6 +145,10 @@ export class SearchEventsDialogComponent {
             this.events.set(events);
           })
           .catch(err => {
+            if (ctrl.signal.aborted) {
+              return;
+            }
+
             toast.error('Termine konnten nicht durchsucht werden', {
               description: ConnectError.from(err).message,
             });

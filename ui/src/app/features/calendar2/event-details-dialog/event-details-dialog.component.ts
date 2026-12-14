@@ -639,6 +639,8 @@ export class AppEventDetailsDialogComponent
 
       if (response) {
         this.event = response.event;
+        // the template (OnPush) uses the signal, not this.event
+        this.completed.set(!!response.event?.completed);
       } else {
         return;
       }

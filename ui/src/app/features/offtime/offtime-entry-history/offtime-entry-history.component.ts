@@ -108,7 +108,7 @@ export class OfftimeEntryHistoryComponent {
     constructor() {
         // Effect to load all offtime costs as soon as the user profile is ready
         effect(() => {
-            const id = this.profile().user?.id;
+            const id = this.profile()?.user?.id;
             if (!id) {
                 return
             }
